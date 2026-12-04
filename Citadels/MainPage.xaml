@@ -1,0 +1,81 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+
+<ContentPage
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    x:Class="Citadels.MainPage"
+    Title="Citadels">
+
+    <Grid Padding="20">
+
+        <!-- Экран подключения -->
+        <VerticalStackLayout
+            x:Name="LoginLayout"
+            Spacing="15"
+            VerticalOptions="Center">
+
+            <Label
+                Text="Citadels"
+                FontSize="28"
+                FontAttributes="Bold"
+                HorizontalOptions="Center" />
+
+            <Entry
+                x:Name="UserNameEntry"
+                Placeholder="Введите ваше имя" />
+
+            <Button
+                Text="Подключиться"
+                Clicked="ConnectButton_Clicked" />
+
+        </VerticalStackLayout>
+
+        <!-- Экран сообщений -->
+        <Grid
+            x:Name="ChatLayout"
+            IsVisible="False"
+            RowDefinitions="Auto,*,Auto"
+            RowSpacing="15">
+
+            <Label
+                x:Name="UserNameLabel"
+                Grid.Row="0"
+                FontSize="20"
+                FontAttributes="Bold" />
+
+            <CollectionView
+                x:Name="MessagesCollectionView"
+                Grid.Row="1">
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Label
+                            Text="{Binding .}"
+                            Padding="8"
+                            FontSize="16" />
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+
+            </CollectionView>
+
+            <Grid
+                Grid.Row="2"
+                ColumnDefinitions="*,Auto"
+                ColumnSpacing="10">
+
+                <Entry
+                    x:Name="MessageEntry"
+                    Placeholder="Введите сообщение" />
+
+                <Button
+                    Grid.Column="1"
+                    Text="Отправить"
+                    Clicked="SendButton_Clicked" />
+
+            </Grid>
+
+        </Grid>
+
+    </Grid>
+
+</ContentPage>
