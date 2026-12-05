@@ -1,13 +1,15 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.14.36429.23 d17.14
+VisualStudioVersion = 17.14.36429.23
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Citadels", "Citadels\Citadels.csproj", "{68A004BA-8437-46D5-876A-3234A6B4191D}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Citadels.Server", "Citadels.Server\Citadels.Server.csproj", "{FE7AC793-9CCF-445C-A58B-DE595C6D0E70}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Citadels.Client.Console", "Citadels.Client.Console\Citadels.Client.Console.csproj", "{3E0D3DA3-6EFC-432D-A1A5-182CC428B7A5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Citadels.Shared", "Citadels.Shared\Citadels.Shared.csproj", "{F7599F59-FB01-42E3-B118-D792848C1363}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -28,6 +30,10 @@ Global
 		{3E0D3DA3-6EFC-432D-A1A5-182CC428B7A5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3E0D3DA3-6EFC-432D-A1A5-182CC428B7A5}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3E0D3DA3-6EFC-432D-A1A5-182CC428B7A5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F7599F59-FB01-42E3-B118-D792848C1363}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F7599F59-FB01-42E3-B118-D792848C1363}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F7599F59-FB01-42E3-B118-D792848C1363}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F7599F59-FB01-42E3-B118-D792848C1363}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
