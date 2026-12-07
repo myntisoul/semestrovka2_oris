@@ -1,4 +1,7 @@
-﻿using System;
+﻿using Citadels.Server.Models;
+using Citadels.Shared.DTOs;
+using Citadels.Shared.Protocol;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Sockets;
@@ -10,8 +13,8 @@ namespace Citadels.Server
     public class ClientObject
     {
         protected internal string Id { get; } = Guid.NewGuid().ToString();
-        protected internal StreamWriter Writer { get; }
-        protected internal StreamReader Reader { get; }
+        protected internal MessageTransport Transport { get; }
+        public Player? Player { get; private set; }
 
         TcpClient client;
         ServerObject server; // объект сервера
@@ -22,57 +25,107 @@ namespace Citadels.Server
             server = serverObject;
             // получаем NetworkStream для взаимодействия с сервером
             var stream = client.GetStream();
-            // создаем StreamReader для чтения данных
-            Reader = new StreamReader(stream);
-            // создаем StreamWriter для отправки данных
-            Writer = new StreamWriter(stream);
+            Transport = new MessageTransport(stream);
         }
 
         public async Task ProcessAsync()
         {
             try
             {
-                // получаем имя пользователя
-                string? userName = await Reader.ReadLineAsync();
-                string? message = $"{userName} вошел в чат";
-                // посылаем сообщение о входе в чат всем подключенным пользователям
-                await server.BroadcastMessageAsync(message, Id);
-                Console.WriteLine(message);
-                // в бесконечном цикле получаем сообщения от клиента
+                // Первое сообщение от клиента — JoinGame
+                Message? message = await Transport.ReceiveAsync();
+
+                if (message == null)
+                    return;
+
+                if (message.Type != MessageType.JoinGame)
+                {
+                    await SendErrorAsync(
+                        "Сначала необходимо войти в игру");
+
+                    return;
+                }
+
+                var data = message.GetPayload<JoinGameDto>();
+
+                if (data == null ||
+                    string.IsNullOrWhiteSpace(data.Nickname) ||
+                    string.IsNullOrWhiteSpace(data.Email))
+                {
+                    await SendErrorAsync(
+                        "Некорректные данные игрока");
+
+                    return;
+                }
+
+                Player = new Player
+                {
+                    Nickname = data.Nickname.Trim(),
+                    Email = data.Email.Trim()
+                };
+
+                bool joined = await server.JoinAsync(this);
+
+                if (!joined)
+                    return;
+
+                // Получение дальнейших сообщений
                 while (true)
                 {
-                    try
-                    {
-                        message = await Reader.ReadLineAsync();
-                        if (message == null) continue;
-                        message = $"{userName}: {message}";
-                        Console.WriteLine(message);
-                        await server.BroadcastMessageAsync(message, Id);
-                    }
-                    catch
-                    {
-                        message = $"{userName} покинул чат";
-                        Console.WriteLine(message);
-                        await server.BroadcastMessageAsync(message, Id);
+                    message = await Transport.ReceiveAsync();
+
+                    if (message == null)
                         break;
-                    }
+
+                    await HandleMessageAsync(message);
                 }
             }
-            catch (Exception e)
+            catch (Exception ex)
             {
-                Console.WriteLine(e.Message);
+                Console.WriteLine(ex.Message);
             }
             finally
             {
-                // в случае выхода из цикла закрываем ресурсы
-                server.RemoveConnection(Id);
+                Close();
+                await server.RemoveConnectionAsync(this);
             }
         }
-        // закрытие подключения
-        protected internal void Close()
+
+        private async Task HandleMessageAsync(Message message)
         {
-            Writer.Close();
-            Reader.Close();
+            switch (message.Type)
+            {
+                // Здесь в дальнейшем будет обработка
+                // игровых действий.
+
+                default:
+                    await SendErrorAsync(
+                        "Данный тип сообщения пока не поддерживается");
+                    break;
+            }
+        }
+        public async Task SendAsync(Message message)
+        {
+            using var cts = new CancellationTokenSource(
+                TimeSpan.FromSeconds(3));
+
+            await Transport.SendAsync(message, cts.Token);
+        }
+
+        public async Task SendErrorAsync(string description)
+        {
+            var message = Message.Create(
+                MessageType.Error,
+                new ErrorDto
+                {
+                    Description = description
+                });
+
+            await SendAsync(message);
+        }
+
+        public void Close()
+        {
             client.Close();
         }
     }

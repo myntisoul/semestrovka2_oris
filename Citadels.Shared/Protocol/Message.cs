@@ -12,7 +12,7 @@ namespace Citadels.Shared.Protocol
     {
         public MessageType Type { get; set; }
         public JsonElement Payload { get; set; }
-        public static Message Create<T>(MessageType type,  JsonElement payload)
+        public static Message Create<T>(MessageType type,  T payload)
         {
             return new Message
             {

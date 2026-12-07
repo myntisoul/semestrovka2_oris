@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Citadels.Server\Citadels.Server.csproj" />
+    <ProjectReference Include="..\Citadels.Shared\Citadels.Shared.csproj" />
   </ItemGroup>
 
 </Project>

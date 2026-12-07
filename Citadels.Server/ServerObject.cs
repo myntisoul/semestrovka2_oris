@@ -1,73 +1,132 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Net;
+﻿using System.Net;
 using System.Net.Sockets;
-using System.Text;
-using System.Threading.Tasks;
-using System.Xml.Linq;
+using Citadels.Shared.Protocol;
+using Citadels.Shared.DTOs;
 
-namespace Citadels.Server
+namespace Citadels.Server;
+
+public class ServerObject
 {
-    public class ServerObject
+    private readonly TcpListener tcpListener =
+        new TcpListener(IPAddress.Any, 8888);
+
+    private readonly List<ClientObject> clients = new();
+
+    private readonly SemaphoreSlim clientsLock = new(1, 1);
+
+    private const int MaxPlayers = 4;
+
+    public async Task ListenAsync()
     {
-        TcpListener tcpListener = new TcpListener(IPAddress.Any, 8888); // сервер для прослушивания
-        List<ClientObject> clients = new List<ClientObject>(); // все подключения
-        protected internal void RemoveConnection(string id)
+        tcpListener.Start();
+
+        Console.WriteLine("Сервер запущен");
+
+        try
         {
-            // получаем по id закрытое подключение
-            ClientObject? client = clients.FirstOrDefault(c => c.Id == id);
-            // и удаляем его из списка подключений
-            if (client != null) clients.Remove(client);
-            client?.Close();
+            while (true)
+            {
+                TcpClient tcpClient =
+                    await tcpListener.AcceptTcpClientAsync();
+
+                var client = new ClientObject(tcpClient, this);
+
+                _ = client.ProcessAsync();
+            }
         }
-        // прослушивание входящих подключений
-        protected internal async Task ListenAsync()
+        finally
+        {
+            tcpListener.Stop();
+        }
+    }
+
+    public async Task<bool> JoinAsync(ClientObject client)
+    {
+        await clientsLock.WaitAsync();
+
+        try
+        {
+            if (clients.Count >= MaxPlayers)
+            {
+                await client.SendErrorAsync(
+                    "Лобби заполнено");
+
+                return false;
+            }
+
+            clients.Add(client);
+
+            Console.WriteLine(
+                $"{client.Player!.Nickname} подключился. " +
+                $"Игроков: {clients.Count}/{MaxPlayers}");
+
+            await BroadcastPlayerListAsync();
+
+            return true;
+        }
+        finally
+        {
+            clientsLock.Release();
+        }
+    }
+
+    public async Task RemoveConnectionAsync(
+        ClientObject client)
+    {
+        await clientsLock.WaitAsync();
+
+        try
+        {
+            if (clients.Remove(client))
+            {
+                Console.WriteLine(
+                    $"{client.Player!.Nickname} отключился");
+
+                await BroadcastPlayerListAsync();
+            }
+        }
+        finally
+        {
+            clientsLock.Release();
+        }
+    }
+
+    private async Task BroadcastPlayerListAsync()
+    {
+        var playerDtos = clients.Select(c => new PlayerDto
+        {
+            Id = c.Player!.Id,
+            Nickname = c.Player.Nickname
+        }).ToList();
+
+        var message = Message.Create(
+            MessageType.PlayerList,
+            new PlayerListDto
+            {
+                Players = playerDtos
+            });
+
+        await BroadcastMessageAsync(message);
+    }
+
+    // Вызывается внутри защищённого участка clientsLock.
+    private async Task BroadcastMessageAsync(Message message)
+    {
+        foreach (var client in clients)
         {
             try
             {
-                tcpListener.Start();
-                Console.WriteLine("Сервер запущен. Ожидание подключений...");
-
-                while (true)
-                {
-                    TcpClient tcpClient = await tcpListener.AcceptTcpClientAsync();
-
-                    ClientObject clientObject = new ClientObject(tcpClient, this);
-                    clients.Add(clientObject);
-                    Task.Run(clientObject.ProcessAsync);
-                }
+                await client.SendAsync(message);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (
+                ex is IOException or SocketException
+                or ObjectDisposedException
+                or OperationCanceledException)
             {
                 Console.WriteLine(ex.Message);
-            }
-            finally
-            {
-                Disconnect();
-            }
-        }
 
-        // трансляция сообщения подключенным клиентам
-        protected internal async Task BroadcastMessageAsync(string message, string id)
-        {
-            foreach (var client in clients)
-            {
-                if (client.Id != id) // если id клиента не равно id отправителя
-                {
-                    await client.Writer.WriteLineAsync(message); //передача данных
-                    await client.Writer.FlushAsync();
-                }
+                client.Close();
             }
-        }
-        // отключение всех клиентов
-        protected internal void Disconnect()
-        {
-            foreach (var client in clients)
-            {
-                client.Close(); //отключение клиента
-            }
-            tcpListener.Stop(); //остановка сервера
         }
     }
 }
