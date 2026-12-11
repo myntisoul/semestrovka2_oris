@@ -1,81 +1,120 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
-
-<ContentPage
+﻿<ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    x:Class="Citadels.MainPage"
-    Title="Citadels">
+    xmlns:dto="clr-namespace:Citadels.Shared.DTOs;assembly=Citadels.Shared"
+    x:Class="Citadels.MainPage">
 
-    <Grid Padding="20">
+    <Grid Padding="20"
+          RowDefinitions="*,Auto">
 
         <!-- Экран подключения -->
-        <VerticalStackLayout
-            x:Name="LoginLayout"
-            Spacing="15"
-            VerticalOptions="Center">
 
-            <Label
-                Text="Citadels"
-                FontSize="28"
-                FontAttributes="Bold"
-                HorizontalOptions="Center" />
+        <VerticalStackLayout x:Name="LoginLayout"
+                             Spacing="15">
 
-            <Entry
-                x:Name="UserNameEntry"
-                Placeholder="Введите ваше имя" />
+            <Label Text="Цитадели"
+                   FontSize="32"/>
 
-            <Button
-                Text="Подключиться"
-                Clicked="ConnectButton_Clicked" />
+            <Entry x:Name="UserNameEntry"
+                   Placeholder="Никнейм"/>
+
+            <Entry x:Name="EmailEntry"
+                   Placeholder="Электронная почта"
+                   Keyboard="Email"/>
+
+            <Button x:Name="ConnectButton"
+                    Text="Подключиться"
+                    Clicked="ConnectButton_Clicked"/>
 
         </VerticalStackLayout>
 
-        <!-- Экран сообщений -->
-        <Grid
-            x:Name="ChatLayout"
-            IsVisible="False"
-            RowDefinitions="Auto,*,Auto"
-            RowSpacing="15">
+        <!-- Игровое лобби -->
 
-            <Label
-                x:Name="UserNameLabel"
-                Grid.Row="0"
-                FontSize="20"
-                FontAttributes="Bold" />
+        <Grid x:Name="LobbyLayout"
+              IsVisible="False"
+              RowDefinitions="Auto,Auto,*,Auto"
+              RowSpacing="10">
 
-            <CollectionView
-                x:Name="MessagesCollectionView"
-                Grid.Row="1">
+            <Label Grid.Row="0"
+                   Text="Игроки в лобби"
+                   FontSize="24"/>
+
+            <Label Grid.Row="1"
+                   x:Name="PlayerCountLabel"
+                   Text="0/4"/>
+
+            <CollectionView Grid.Row="2"
+                            x:Name="PlayersView"
+                            SelectionMode="None">
 
                 <CollectionView.ItemTemplate>
-                    <DataTemplate>
-                        <Label
-                            Text="{Binding .}"
-                            Padding="8"
-                            FontSize="16" />
+                    <DataTemplate x:DataType="dto:PlayerDto">
+
+                        <Border BackgroundColor="#292E38"
+                                StrokeThickness="0"
+                                StrokeShape="RoundRectangle 8"
+                                Padding="15"
+                                Margin="0,4">
+
+                            <HorizontalStackLayout Spacing="10">
+
+                                <Ellipse WidthRequest="10"
+                                         HeightRequest="10"
+                                         VerticalOptions="Center"
+                                         Fill="Green"/>
+
+                                <Label Text="{Binding Nickname}"
+                                       TextColor="White"
+                                       FontSize="18"/>
+
+                            </HorizontalStackLayout>
+
+                        </Border>
+
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
 
             </CollectionView>
-
-            <Grid
-                Grid.Row="2"
-                ColumnDefinitions="*,Auto"
-                ColumnSpacing="10">
-
-                <Entry
-                    x:Name="MessageEntry"
-                    Placeholder="Введите сообщение" />
-
-                <Button
-                    Grid.Column="1"
-                    Text="Отправить"
-                    Clicked="SendButton_Clicked" />
-
-            </Grid>
-
+            <Button Grid.Row="3"
+                    x:Name="StartGameButton"
+                    Text="Начать игру"
+                    IsEnabled="False"
+                    Clicked="StartGameButton_Clicked"/>
         </Grid>
 
+        <ScrollView x:Name="GameLayout"
+                    IsVisible="False">
+            <VerticalStackLayout Spacing="12">
+                <Label x:Name="RoundLabel"
+                       FontSize="24"/>
+                <Label x:Name="TurnLabel"/>
+                <Label x:Name="GoldLabel"/>
+                <Label x:Name="CharacterLabel"
+                       IsVisible="False"/>
+
+                <VerticalStackLayout x:Name="CharacterChoices"
+                                     IsVisible="False"
+                                     Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="dto:CharacterDto">
+                            <Button Text="{Binding Name}"
+                                    CommandParameter="{Binding .}"
+                                    Clicked="CharacterButton_Clicked"/>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Label Text="Карты кварталов"
+                       FontAttributes="Bold"/>
+                <Label x:Name="HandLabel"/>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Label Grid.Row="1"
+               x:Name="ErrorLabel"
+               IsVisible="False"
+               Margin="0,10,0,0"
+               TextColor="{AppThemeBinding Light=#B42318, Dark=#FDA29B}"/>
     </Grid>
 
 </ContentPage>

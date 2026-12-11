@@ -1,20 +1,18 @@
-﻿using System.Net;
-using System.Net.Sockets;
-using Citadels.Shared.Protocol;
+﻿using Citadels.Server.Models;
 using Citadels.Shared.DTOs;
+using Citadels.Shared.Protocol;
+using System.Net;
+using System.Net.Sockets;
 
 namespace Citadels.Server;
 
 public class ServerObject
 {
-    private readonly TcpListener tcpListener =
-        new TcpListener(IPAddress.Any, 8888);
-
+    private readonly TcpListener tcpListener = new TcpListener(IPAddress.Any, 8888);
     private readonly List<ClientObject> clients = new();
-
     private readonly SemaphoreSlim clientsLock = new(1, 1);
-
-    private const int MaxPlayers = 4;
+    private const int MaxPlayers = GameEngine.RequiredPlayerCount;
+    private readonly GameEngine game = new();
 
     public async Task ListenAsync()
     {
@@ -46,6 +44,13 @@ public class ServerObject
 
         try
         {
+            if (game.State.Phase != GamePhase.Lobby)
+            {
+                await client.SendErrorAsync("Игра уже началась");
+
+                return false;
+            }
+
             if (clients.Count >= MaxPlayers)
             {
                 await client.SendErrorAsync(
@@ -79,6 +84,18 @@ public class ServerObject
         {
             if (clients.Remove(client))
             {
+                if (game.State.Phase != GamePhase.Lobby)
+                {
+                    game.Reset();
+
+                    await BroadcastMessageAsync(
+                        Message.Create(
+                            MessageType.Error,
+                            new ErrorDto
+                            {
+                                Description = "Игрок покинул партию"
+                            }));
+                }
                 Console.WriteLine(
                     $"{client.Player!.Nickname} отключился");
 
@@ -125,6 +142,113 @@ public class ServerObject
             {
                 Console.WriteLine(ex.Message);
 
+                client.Close();
+            }
+        }
+    }
+    public async Task HandleGameMessageAsync(ClientObject client, Message message)
+    {
+        await clientsLock.WaitAsync();
+
+        try
+        {
+            switch (message.Type)
+            {
+                case MessageType.StartGame:
+                    if (game.State.Phase != GamePhase.Lobby)
+                        return;
+
+                    game.Start(
+                        clients.Select(c => c.Player!).ToList());
+
+                    break;
+
+                case MessageType.SelectCharacter:
+
+                    var data = message
+                        .GetPayload<SelectedCharacterDto>();
+
+                    if (data == null)
+                        throw new InvalidOperationException(
+                            "Не указан персонаж");
+
+                    game.SelectCharacter(
+                        client.Player!.Id,
+                        (CharacterType)data.CharId);
+
+                    break;
+
+                default:
+
+                    await client.SendErrorAsync(
+                        "Неизвестное действие");
+
+                    return;
+            }
+
+            await BroadcastGameStateAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            await client.SendErrorAsync(ex.Message);
+        }
+        finally
+        {
+            clientsLock.Release();
+        }
+    }
+
+    private async Task BroadcastGameStateAsync()
+    {
+        foreach (var client in clients)
+        {
+            var player = client.Player!;
+
+            var dto = new GameStateDto
+            {
+                Round = game.State.Round,
+                Phase = game.State.Phase.ToString(),
+
+                YourId = player.Id,
+                CurrentPlayerId = game.State.CurrentPlayerId,
+
+                Gold = player.Gold,
+
+                Character = player.Character?.ToString(),
+
+                Hand = player.Hand.Select(d =>
+                    new DistrictDto(
+                        d.Id,
+                        d.Name,
+                        d.Cost,
+                        d.Type.ToString()))
+                    .ToList()
+            };
+
+            if (game.State.Phase == GamePhase.CharacterSelection
+                && game.State.CurrentPlayerId == player.Id)
+            {
+                dto.AvailableCharacters = game.State
+                    .AvailableCharacters
+                    .Select(c => new CharacterDto(
+                        (int)c,
+                        c.ToString()))
+                    .ToList();
+            }
+
+            var message = Message.Create(
+                MessageType.GameState,
+                dto);
+
+            try
+            {
+                await client.SendAsync(message);
+            }
+            catch (Exception ex) when (
+                ex is IOException or SocketException
+                or ObjectDisposedException
+                or OperationCanceledException)
+            {
                 client.Close();
             }
         }

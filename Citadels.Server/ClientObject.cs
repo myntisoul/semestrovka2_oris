@@ -93,17 +93,9 @@ namespace Citadels.Server
 
         private async Task HandleMessageAsync(Message message)
         {
-            switch (message.Type)
-            {
-                // Здесь в дальнейшем будет обработка
-                // игровых действий.
-
-                default:
-                    await SendErrorAsync(
-                        "Данный тип сообщения пока не поддерживается");
-                    break;
-            }
+            await server.HandleGameMessageAsync(this, message);
         }
+
         public async Task SendAsync(Message message)
         {
             using var cts = new CancellationTokenSource(

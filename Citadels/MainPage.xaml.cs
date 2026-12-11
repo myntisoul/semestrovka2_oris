@@ -1,95 +1,181 @@
 ﻿using System.Collections.ObjectModel;
 using Citadels.Services;
+using Citadels.Shared.DTOs;
+using Citadels.Shared.Protocol;
 
 namespace Citadels;
 
 public partial class MainPage : ContentPage
 {
-    private readonly TcpChatClient _client = new();
+    private readonly TcpGameClient _client = new();
 
-    public ObservableCollection<string> Messages { get; }
-        = new();
+    private readonly ObservableCollection<PlayerDto>
+        players = new();
 
     public MainPage()
     {
         InitializeComponent();
 
-        MessagesCollectionView.ItemsSource = Messages;
-
-        _client.MessageReceived += OnMessageReceived;
+        PlayersView.ItemsSource = players;
     }
 
-    private async void ConnectButton_Clicked(
-        object sender,
-        EventArgs e)
+    private async void ConnectButton_Clicked(object sender, EventArgs e)
     {
-        string userName =
-            UserNameEntry.Text?.Trim() ?? string.Empty;
+        string nickname = UserNameEntry.Text?.Trim() ?? "";
+        string email = EmailEntry.Text?.Trim() ?? "";
 
-        if (string.IsNullOrWhiteSpace(userName))
+        if (string.IsNullOrWhiteSpace(nickname) ||
+            string.IsNullOrWhiteSpace(email))
         {
-            await DisplayAlert(
-                "Ошибка",
-                "Введите имя пользователя",
-                "ОК");
-
+            SetError("Заполните все поля");
             return;
         }
 
+        SetError(null);
+        ConnectButton.IsEnabled = false;
+
         try
         {
-            await _client.ConnectAsync(
-                "127.0.0.1",
-                8888,
-                userName);
-
-            UserNameLabel.Text =
-                $"Пользователь: {userName}";
-
-            LoginLayout.IsVisible = false;
-            ChatLayout.IsVisible = true;
+            await _client.ConnectAsync("127.0.0.1", 8888, nickname, email);
+            await ReceiveLoopAsync();
         }
         catch (Exception ex)
         {
-            await DisplayAlert(
-                "Ошибка подключения",
-                ex.Message,
-                "ОК");
+            SetError($"Ошибка соединения: {ex.Message}");
+        }
+        finally
+        {
+            _client.Disconnect();
+
+            players.Clear();
+            PlayerCountLabel.Text = "0/4";
+
+            LoginLayout.IsVisible = true;
+            LobbyLayout.IsVisible = false;
+            GameLayout.IsVisible = false;
+
+            ConnectButton.IsEnabled = true;
         }
     }
 
-    private async void SendButton_Clicked(
-        object sender,
-        EventArgs e)
+    private async Task ReceiveLoopAsync()
     {
-        string message =
-            MessageEntry.Text?.Trim() ?? string.Empty;
-
-        if (string.IsNullOrWhiteSpace(message))
+        while (true)
         {
+            Message? message = await _client.ReceiveAsync();
+            if (message == null)
+                break;
+
+            switch (message.Type)
+            {
+                case MessageType.GameState:
+                    var state = message.GetPayload<GameStateDto>();
+                    if (state != null)
+                        UpdateGameState(state);
+                    break;
+
+                case MessageType.PlayerList:
+                    var data = message.GetPayload<PlayerListDto>();
+                    if (data != null)
+                        UpdatePlayerList(data);
+                    break;
+
+                case MessageType.Error:
+                    var error = message.GetPayload<ErrorDto>();
+                    SetError(error?.Description ?? "Неизвестная ошибка");
+                    EnableAvailableActions();
+                    break;
+            }
+        }
+    }
+
+    private void UpdatePlayerList(PlayerListDto data)
+    {
+        players.Clear();
+        foreach (var player in data.Players)
+        {
+            players.Add(player);
+        }
+
+        PlayerCountLabel.Text = $"{players.Count}/4";
+        LoginLayout.IsVisible = false;
+        GameLayout.IsVisible = false;
+        LobbyLayout.IsVisible = true;
+        EnableAvailableActions();
+    }
+
+    private void UpdateGameState(GameStateDto state)
+    {
+        SetError(null);
+        LoginLayout.IsVisible = false;
+        LobbyLayout.IsVisible = false;
+        GameLayout.IsVisible = true;
+
+        RoundLabel.Text = $"Раунд {state.Round}";
+        GoldLabel.Text = $"Золото: {state.Gold}";
+        CharacterLabel.Text = $"Ваш персонаж: {state.Character}";
+        CharacterLabel.IsVisible = state.Character != null;
+        HandLabel.Text = string.Join("\n", state.Hand.Select(d => $"{d.Name} — {d.Cost} золота"));
+
+        bool isYourTurn = state.CurrentPlayerId == state.YourId;
+        string? currentPlayer = players.FirstOrDefault(p => p.Id == state.CurrentPlayerId)?.Nickname;
+        TurnLabel.Text = state.Phase switch
+        {
+            "CharacterSelection" when isYourTurn => "Выберите персонажа",
+            "CharacterSelection" when currentPlayer != null => $"Персонажа выбирает {currentPlayer}",
+            "CharacterSelection" => "Ожидаем выбора персонажа",
+            "PlayerTurn" when isYourTurn => "Ваш ход",
+            "PlayerTurn" when currentPlayer != null => $"Ходит {currentPlayer}",
+            "PlayerTurn" => "Ожидаем хода игрока",
+            _ => state.Phase
+        };
+
+        BindableLayout.SetItemsSource(CharacterChoices, state.AvailableCharacters);
+        CharacterChoices.IsVisible = isYourTurn && state.AvailableCharacters.Count > 0;
+        EnableAvailableActions();
+    }
+
+    private void SetError(string? error)
+    {
+        ErrorLabel.Text = error;
+        ErrorLabel.IsVisible = !string.IsNullOrEmpty(error);
+    }
+
+    private void EnableAvailableActions()
+    {
+        StartGameButton.IsEnabled = LobbyLayout.IsVisible && players.Count == 4;
+        CharacterChoices.IsEnabled = true;
+    }
+
+    private async void StartGameButton_Clicked(object sender, EventArgs e)
+    {
+        if (StartGameButton.IsEnabled)
+            await SendGameActionAsync(Message.Create(MessageType.StartGame, new object()));
+    }
+
+    private async void CharacterButton_Clicked(object sender, EventArgs e)
+    {
+        if (!CharacterChoices.IsEnabled || sender is not Button { CommandParameter: CharacterDto character })
             return;
-        }
+
+        await SendGameActionAsync(
+            Message.Create(MessageType.SelectCharacter, new SelectedCharacterDto(character.Id)));
+    }
+
+    private async Task SendGameActionAsync(Message message)
+    {
+        SetError(null);
+        StartGameButton.IsEnabled = false;
+        CharacterChoices.IsEnabled = false;
 
         try
         {
-            await _client.SendMessageAsync(message);
-
-            MessageEntry.Text = string.Empty;
+            await _client.SendAsync(message);
         }
         catch (Exception ex)
         {
-            await DisplayAlert(
-                "Ошибка отправки",
-                ex.Message,
-                "ОК");
+            SetError(ex.Message);
+            EnableAvailableActions();
         }
-    }
-
-    private void OnMessageReceived(string message)
-    {
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            Messages.Add(message);
-        });
     }
 }
