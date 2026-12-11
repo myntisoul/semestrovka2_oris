@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Citadels.Client.Console", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Citadels.Shared", "Citadels.Shared\Citadels.Shared.csproj", "{F7599F59-FB01-42E3-B118-D792848C1363}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Citadels.Tests", "Citadels.Tests\Citadels.Tests.csproj", "{14F4BC9A-46B4-459C-A577-BE7AF62CDBE9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -34,6 +36,10 @@ Global
 		{F7599F59-FB01-42E3-B118-D792848C1363}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F7599F59-FB01-42E3-B118-D792848C1363}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F7599F59-FB01-42E3-B118-D792848C1363}.Release|Any CPU.Build.0 = Release|Any CPU
+		{14F4BC9A-46B4-459C-A577-BE7AF62CDBE9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{14F4BC9A-46B4-459C-A577-BE7AF62CDBE9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{14F4BC9A-46B4-459C-A577-BE7AF62CDBE9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{14F4BC9A-46B4-459C-A577-BE7AF62CDBE9}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

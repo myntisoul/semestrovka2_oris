@@ -1,120 +1,167 @@
-﻿<ContentPage
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:dto="clr-namespace:Citadels.Shared.DTOs;assembly=Citadels.Shared"
-    x:Class="Citadels.MainPage">
+    x:Class="Citadels.MainPage"
+    Shell.NavBarIsVisible="False"
+    BackgroundColor="#111720">
+    <ContentPage.Resources>
+        <Color x:Key="Ink">#F1F4F7</Color>
+        <Color x:Key="Muted">#AAB9C7</Color>
+        <Color x:Key="Accent">#FFD18A</Color>
+        <Color x:Key="Card">#1B2633</Color>
+        <Color x:Key="Line">#35465A</Color>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="{StaticResource Ink}"/>
+        </Style>
+        <Style x:Key="MutedLabel" TargetType="Label">
+            <Setter Property="TextColor" Value="{StaticResource Muted}"/>
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="Label">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontAttributes" Value="Bold"/>
+            <Setter Property="TextColor" Value="{StaticResource Ink}"/>
+        </Style>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{StaticResource Card}"/>
+            <Setter Property="Stroke" Value="{StaticResource Line}"/>
+            <Setter Property="StrokeShape" Value="RoundRectangle 16"/>
+            <Setter Property="Padding" Value="16"/>
+        </Style>
+        <Style TargetType="Entry">
+            <Setter Property="TextColor" Value="{StaticResource Ink}"/>
+            <Setter Property="PlaceholderColor" Value="{StaticResource Muted}"/>
+            <Setter Property="BackgroundColor" Value="#111923"/>
+            <Setter Property="MinimumHeightRequest" Value="44"/>
+        </Style>
+        <Style x:Key="Action" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{StaticResource Accent}"/>
+            <Setter Property="TextColor" Value="#202530"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="MinimumHeightRequest" Value="44"/>
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal"/>
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+        <Style x:Key="SecondaryAction" TargetType="Button" BasedOn="{StaticResource Action}">
+            <Setter Property="BackgroundColor" Value="#2C3C50"/>
+            <Setter Property="TextColor" Value="{StaticResource Ink}"/>
+        </Style>
+    </ContentPage.Resources>
 
-    <Grid Padding="20"
-          RowDefinitions="*,Auto">
-
-        <!-- Экран подключения -->
-
-        <VerticalStackLayout x:Name="LoginLayout"
-                             Spacing="15">
-
-            <Label Text="Цитадели"
-                   FontSize="32"/>
-
-            <Entry x:Name="UserNameEntry"
-                   Placeholder="Никнейм"/>
-
-            <Entry x:Name="EmailEntry"
-                   Placeholder="Электронная почта"
-                   Keyboard="Email"/>
-
-            <Button x:Name="ConnectButton"
-                    Text="Подключиться"
-                    Clicked="ConnectButton_Clicked"/>
-
-        </VerticalStackLayout>
-
-        <!-- Игровое лобби -->
-
-        <Grid x:Name="LobbyLayout"
-              IsVisible="False"
-              RowDefinitions="Auto,Auto,*,Auto"
-              RowSpacing="10">
-
-            <Label Grid.Row="0"
-                   Text="Игроки в лобби"
-                   FontSize="24"/>
-
-            <Label Grid.Row="1"
-                   x:Name="PlayerCountLabel"
-                   Text="0/4"/>
-
-            <CollectionView Grid.Row="2"
-                            x:Name="PlayersView"
-                            SelectionMode="None">
-
-                <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="dto:PlayerDto">
-
-                        <Border BackgroundColor="#292E38"
-                                StrokeThickness="0"
-                                StrokeShape="RoundRectangle 8"
-                                Padding="15"
-                                Margin="0,4">
-
-                            <HorizontalStackLayout Spacing="10">
-
-                                <Ellipse WidthRequest="10"
-                                         HeightRequest="10"
-                                         VerticalOptions="Center"
-                                         Fill="Green"/>
-
-                                <Label Text="{Binding Nickname}"
-                                       TextColor="White"
-                                       FontSize="18"/>
-
-                            </HorizontalStackLayout>
-
-                        </Border>
-
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
-
-            </CollectionView>
-            <Button Grid.Row="3"
-                    x:Name="StartGameButton"
-                    Text="Начать игру"
-                    IsEnabled="False"
-                    Clicked="StartGameButton_Clicked"/>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Grid Padding="16,12" ColumnDefinitions="*,Auto" ColumnSpacing="10" BackgroundColor="#17212C">
+            <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                <Label Text="Цитадели" FontAttributes="Bold" FontSize="24"/>
+                <Label Text="Классическая игра" Style="{StaticResource MutedLabel}" FontSize="13"/>
+            </VerticalStackLayout>
+            <Button x:Name="DisconnectButton" Grid.Column="1" Text="Выйти"
+                    Style="{StaticResource SecondaryAction}" IsVisible="False" Clicked="DisconnectClicked"/>
         </Grid>
 
-        <ScrollView x:Name="GameLayout"
-                    IsVisible="False">
-            <VerticalStackLayout Spacing="12">
-                <Label x:Name="RoundLabel"
-                       FontSize="24"/>
-                <Label x:Name="TurnLabel"/>
-                <Label x:Name="GoldLabel"/>
-                <Label x:Name="CharacterLabel"
-                       IsVisible="False"/>
+        <ScrollView x:Name="ContentScroll" Grid.Row="1">
+            <VerticalStackLayout Padding="16,16,16,24" MaximumWidthRequest="1020" Spacing="12">
+                <Border x:Name="LoginPanel" Style="{StaticResource Panel}" MaximumWidthRequest="560">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Подключение к партии" Style="{StaticResource SectionTitle}"/>
+                        <Label Text="Партия рассчитана на четырёх игроков." Style="{StaticResource MutedLabel}"/>
+                        <Entry x:Name="NicknameEntry" Placeholder="Никнейм" MaxLength="24"
+                               SemanticProperties.Description="Никнейм"/>
+                        <Entry x:Name="EmailEntry" Placeholder="Электронная почта" Keyboard="Email" MaxLength="100"
+                               SemanticProperties.Description="Электронная почта"/>
+                        <Grid ColumnDefinitions="*,90" ColumnSpacing="8">
+                            <Entry x:Name="HostEntry" Text="127.0.0.1" Placeholder="Адрес сервера" Keyboard="Url"
+                                   SemanticProperties.Description="Адрес сервера"/>
+                            <Entry x:Name="PortEntry" Grid.Column="1" Text="8888" Placeholder="Порт" Keyboard="Numeric"
+                                   SemanticProperties.Description="TCP-порт"/>
+                        </Grid>
+                        <Entry x:Name="FingerprintEntry" Placeholder="Отпечаток TLS (для другого компьютера)"
+                               SemanticProperties.Description="Отпечаток TLS" Keyboard="Text"/>
+                        <Button x:Name="ConnectButton" Text="Подключиться" Style="{StaticResource Action}"
+                                Clicked="ConnectClicked"/>
+                    </VerticalStackLayout>
+                </Border>
 
-                <VerticalStackLayout x:Name="CharacterChoices"
-                                     IsVisible="False"
-                                     Spacing="8">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="dto:CharacterDto">
-                            <Button Text="{Binding Name}"
-                                    CommandParameter="{Binding .}"
-                                    Clicked="CharacterButton_Clicked"/>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
+                <Border x:Name="LobbyPanel" Style="{StaticResource Panel}" IsVisible="False">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Лобби" Style="{StaticResource SectionTitle}"/>
+                            <Label x:Name="PlayerCount" Grid.Column="1" TextColor="{StaticResource Accent}" FontAttributes="Bold"/>
+                        </Grid>
+                        <Label x:Name="ProfileLabel" Style="{StaticResource MutedLabel}"/>
+                        <VerticalStackLayout x:Name="LobbyPlayers" Spacing="6"/>
+                        <Label x:Name="LobbyStatus" Style="{StaticResource MutedLabel}"/>
+                        <Button x:Name="StartButton" Text="Начать партию" Style="{StaticResource Action}"
+                                IsEnabled="False" Clicked="StartClicked"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout x:Name="GamePanel" IsVisible="False" Spacing="12">
+                    <Border Style="{StaticResource Panel}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="6">
+                                <Label x:Name="RoundLabel" Style="{StaticResource MutedLabel}"/>
+                                <Label x:Name="TurnLabel" FontSize="22" FontAttributes="Bold"/>
+                                <Label x:Name="RoleLabel" Style="{StaticResource MutedLabel}" IsVisible="False"/>
+                            </VerticalStackLayout>
+                            <Border x:Name="GoldBadge" Grid.Column="1" Padding="12,8"
+                                    VerticalOptions="Center" BackgroundColor="#403523" Stroke="#816A46"
+                                    StrokeShape="RoundRectangle 12">
+                                <VerticalStackLayout>
+                                    <Label x:Name="GoldLabel" FontSize="21" FontAttributes="Bold"
+                                           TextColor="{StaticResource Accent}" HorizontalTextAlignment="Center"/>
+                                    <Label Text="Монеты" FontSize="12" TextColor="{StaticResource Accent}"/>
+                                </VerticalStackLayout>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="ResultsPanel" Style="{StaticResource Panel}" IsVisible="False">
+                        <VerticalStackLayout Spacing="10">
+                            <Label x:Name="WinnerLabel" FontSize="21" FontAttributes="Bold" TextColor="{StaticResource Accent}"/>
+                            <VerticalStackLayout x:Name="Standings" Spacing="5"/>
+                            <Button Text="Новая партия" Style="{StaticResource Action}" Clicked="StartClicked"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border x:Name="ActionPanel" Style="{StaticResource Panel}" IsVisible="False">
+                        <VerticalStackLayout x:Name="Actions" Spacing="12"/>
+                    </Border>
+
+                    <Border x:Name="ConstructionNotice" Style="{StaticResource Panel}"
+                            Stroke="#8D784F" BackgroundColor="#30291D" IsVisible="False">
+                        <Label x:Name="ConstructionLabel" TextColor="{StaticResource Accent}"/>
+                    </Border>
+
+                    <Border Style="{StaticResource Panel}">
+                        <VerticalStackLayout Spacing="9">
+                            <Label Text="Карты в руке" Style="{StaticResource SectionTitle}"/>
+                            <FlexLayout x:Name="HandCards" Wrap="Wrap" AlignItems="Start"/>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Panel}">
+                        <VerticalStackLayout Spacing="9">
+                            <Label Text="Города игроков" Style="{StaticResource SectionTitle}"/>
+                            <VerticalStackLayout x:Name="Cities" Spacing="8"/>
+                        </VerticalStackLayout>
+                    </Border>
                 </VerticalStackLayout>
-
-                <Label Text="Карты кварталов"
-                       FontAttributes="Bold"/>
-                <Label x:Name="HandLabel"/>
             </VerticalStackLayout>
         </ScrollView>
 
-        <Label Grid.Row="1"
-               x:Name="ErrorLabel"
-               IsVisible="False"
-               Margin="0,10,0,0"
-               TextColor="{AppThemeBinding Light=#B42318, Dark=#FDA29B}"/>
+        <Border x:Name="ErrorPanel" Grid.Row="2" Padding="16,10" StrokeThickness="0"
+                BackgroundColor="#41252A" IsVisible="False">
+            <Label x:Name="ErrorLabel" TextColor="#FFCFD1"/>
+        </Border>
     </Grid>
-
 </ContentPage>

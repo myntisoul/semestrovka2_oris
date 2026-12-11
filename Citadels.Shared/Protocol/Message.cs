@@ -1,28 +1,25 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
+using Citadels.Shared.DTOs;
 using System.Text.Json;
-using System.Threading.Tasks;
+using System.Text.Json.Serialization.Metadata;
 
-namespace Citadels.Shared.Protocol
+namespace Citadels.Shared.Protocol;
+
+public class Message
 {
-    public class Message
+    public required MessageType Type { get; set; }
+    public required JsonElement Payload { get; set; }
+
+    public static Message Create(MessageType type) => Create(type, new EmptyDto());
+
+    public static Message Create<T>(MessageType type, T payload) => new()
     {
-        public MessageType Type { get; set; }
-        public JsonElement Payload { get; set; }
-        public static Message Create<T>(MessageType type,  T payload)
-        {
-            return new Message
-            {
-                Type = type,
-                Payload = JsonSerializer.SerializeToElement(payload)
-            };
-        }
-        public T? GetPayload<T>()
-        {
-            return Payload.Deserialize<T>();
-        }
-    }
+        Type = type,
+        Payload = JsonSerializer.SerializeToElement(payload, PayloadType<T>())
+    };
+
+    public T? GetPayload<T>() => Payload.Deserialize(PayloadType<T>());
+
+    private static JsonTypeInfo<T> PayloadType<T>() =>
+        (JsonTypeInfo<T>?)GameJsonContext.Default.GetTypeInfo(typeof(T))
+        ?? throw new InvalidOperationException($"Тип {typeof(T).Name} не зарегистрирован в протоколе");
 }

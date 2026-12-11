@@ -1,16 +1,16 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Citadels.Shared.DTOs;
 
-namespace Citadels.Server.Models
+namespace Citadels.Server.Models;
+
+public record District(int Id, string Name, int Cost, DistrictType Type, string Image = "")
 {
-    public class District
+    internal DistrictDto ToDto(int? cost = null) => new(Id, Name, cost ?? Cost, Type switch
     {
-        public int Id { get; set; }
-        public string Name { get; set; } = "";
-        public int Cost { get; set; }
-        public DistrictType Type { get; set; }
-    }
+        DistrictType.Noble => "Дворянский",
+        DistrictType.Religious => "Церковный",
+        DistrictType.Trade => "Торговый",
+        DistrictType.Military => "Воинский",
+        DistrictType.Unique => "Бонусный",
+        _ => throw new ArgumentOutOfRangeException(nameof(Type))
+    }, Image);
 }

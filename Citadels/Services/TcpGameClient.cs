@@ -1,58 +1,39 @@
-﻿using System.Net.Sockets;
-using Citadels.Shared.Protocol;
 using Citadels.Shared.DTOs;
+using Citadels.Shared.Protocol;
 
 namespace Citadels.Services;
 
 public class TcpGameClient
 {
-    private TcpClient? _client;
-    private MessageTransport? _transport;
+    private GameConnection? connection;
 
-    public async Task ConnectAsync(
-        string host,
-        int port,
-        string nickname,
-        string email)
+    public async Task ConnectAsync(string host, int port, string? fingerprint, string nickname, string email)
     {
-        _client = new TcpClient();
-
-        await _client.ConnectAsync(host, port);
-
-        _transport = new MessageTransport(
-            _client.GetStream());
-
-        var message = Message.Create(
-            MessageType.JoinGame,
-            new JoinGameDto
-            {
-                Nickname = nickname,
-                Email = email
-            });
-
-        await SendAsync(message);
+        connection = await GameConnection.ConnectAsync(host, port, fingerprint);
+        await SendAsync(Message.Create(MessageType.JoinGame, new JoinGameDto { Nickname = nickname, Email = email }));
     }
 
     public async Task SendAsync(Message message)
     {
-        if (_transport == null)
-            throw new InvalidOperationException("Нет соединения");
-
-        await _transport.SendAsync(message);
+        var activeConnection = connection ?? throw new InvalidOperationException("Нет соединения");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        try
+        {
+            await activeConnection.Transport.SendAsync(message, timeout.Token);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
+        {
+            Disconnect();
+            throw;
+        }
     }
 
-    public async Task<Message?> ReceiveAsync()
-    {
-        if (_transport == null)
-            throw new InvalidOperationException("Нет соединения");
-
-        return await _transport.ReceiveAsync();
-    }
+    public Task<Message?> ReceiveAsync() =>
+        (connection ?? throw new InvalidOperationException("Нет соединения")).Transport.ReceiveAsync();
 
     public void Disconnect()
     {
-        _client?.Close();
-        _client = null;
-        _transport = null;
+        connection?.Dispose();
+        connection = null;
     }
 }
