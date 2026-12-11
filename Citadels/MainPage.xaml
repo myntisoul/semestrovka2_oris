@@ -145,7 +145,8 @@
                     <Border Style="{StaticResource Panel}">
                         <VerticalStackLayout Spacing="9">
                             <Label Text="Карты в руке" Style="{StaticResource SectionTitle}"/>
-                            <FlexLayout x:Name="HandCards" Wrap="Wrap" AlignItems="Start"/>
+                            <FlexLayout x:Name="HandCards" Wrap="Wrap" AlignItems="Start"
+                                        SizeChanged="CardGallerySizeChanged"/>
                         </VerticalStackLayout>
                     </Border>
 

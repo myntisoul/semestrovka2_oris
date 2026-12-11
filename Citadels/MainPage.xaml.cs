@@ -7,11 +7,16 @@ namespace Citadels;
 
 public partial class MainPage : ContentPage
 {
+    private const double CardWidth = 224;
+    private const double MinimumSideBySideCardWidth = 200;
+    private const double CardSpacing = 6;
+
     private readonly TcpGameClient client = new();
     private GameStateDto? state;
     private int playerCount;
     private bool pending;
     private bool leaving;
+    private bool cardPreviewOpen;
 
     public MainPage()
     {
@@ -161,6 +166,7 @@ public partial class MainPage : ContentPage
             HandCards.Children.Add(TextLabel("В руке нет карт", muted: true));
         foreach (var district in next.Hand)
             HandCards.Children.Add(DistrictCard(district));
+        FitCardGallery(HandCards);
 
         RenderCities(next);
         RefreshActions();
@@ -221,8 +227,11 @@ public partial class MainPage : ContentPage
             return;
         }
 
+        var characters = NewCardGallery();
         foreach (var role in game.AvailableCharacters)
-            Actions.Children.Add(CharacterCard(role));
+            characters.Children.Add(CharacterCard(role));
+        if (characters.Children.Count > 0)
+            Actions.Children.Add(characters);
 
         var resources = NewActionRow();
         if (game.CanTakeGold)
@@ -231,7 +240,7 @@ public partial class MainPage : ContentPage
             resources.Children.Add(ActionButton("Посмотреть карты", Message.Create(MessageType.DrawCards)));
         AddActions("Ресурсы", resources);
 
-        var draw = NewActionRow();
+        var draw = NewCardGallery();
         foreach (var district in game.DrawOptions)
             draw.Children.Add(DistrictCard(district, Message.Create(MessageType.SelectDistrict, new SelectDistrictDto(district.Id))));
         AddActions("Выбор карты", draw);
@@ -347,81 +356,155 @@ public partial class MainPage : ContentPage
         FontAttributes = bold ? FontAttributes.Bold : FontAttributes.None
     };
 
-    private Border CharacterCard(CharacterDto role)
+    private VerticalStackLayout CharacterCard(CharacterDto role)
     {
-        Color accent = ThemeColor("Accent");
-        var title = TextLabel(role.Name, bold: true);
-        title.FontSize = 17;
-        var order = TextLabel(role.Id.ToString(), bold: true, color: accent);
-        order.VerticalOptions = LayoutOptions.Center;
-        order.FontSize = 24;
-        SemanticProperties.SetDescription(order, $"Порядок хода {role.Id}");
+        var card = NewCardTile();
+        string title = $"{role.Id}. {role.Name}";
+        if (!string.IsNullOrWhiteSpace(role.Image))
+            card.Children.Add(CardImage(role.Image, title, role.Description, heightPerWidth: 1.06, showDetails: true));
 
-        var info = new VerticalStackLayout { Spacing = 4 };
-        info.Children.Add(title);
-        if (!string.IsNullOrEmpty(role.Image))
-            info.Children.Add(new Image { Source = role.Image, HeightRequest = 140, Aspect = Aspect.AspectFit, HorizontalOptions = LayoutOptions.Start });
-        info.Children.Add(TextLabel(role.Description, muted: true));
+        card.Children.Add(TextLabel(title, bold: true));
+        card.Children.Add(TextLabel(role.Description));
 
         var select = ActionButton("Выбрать", Message.Create(MessageType.SelectCharacter, new SelectedCharacterDto(role.Id)));
         select.Margin = new Thickness(0);
-        select.VerticalOptions = LayoutOptions.Center;
         SemanticProperties.SetDescription(select, $"Выбрать персонажа {role.Name}");
-
-        var layout = new Grid { ColumnSpacing = 12 };
-        layout.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-        layout.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        layout.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-        layout.Add(order);
-        layout.Add(info, 1);
-        layout.Add(select, 2);
-        return CardFrame(layout, accent);
+        card.Children.Add(select);
+        return card;
     }
 
-    private Border DistrictCard(DistrictDto district, Message? select = null)
+    private VerticalStackLayout DistrictCard(DistrictDto district, Message? select = null)
     {
-        Color accent = Color.FromArgb(district.Type switch
+        var card = NewCardTile();
+        string details = $"{district.Type} · цена постройки {district.Cost}";
+        if (string.IsNullOrWhiteSpace(district.Image))
         {
-            "Дворянский" => "#F4CC67",
-            "Торговый" => "#8BD3AB",
-            "Церковный" => "#9EBFFF",
-            "Воинский" => "#F2A5A8",
-            "Бонусный" => "#C2A0F0",
-            _ => "#FFD18A"
-        });
-
-        var info = new VerticalStackLayout { Spacing = 4 };
-        if (!string.IsNullOrEmpty(district.Image))
-            info.Children.Add(new Image { Source = district.Image, HeightRequest = 150, WidthRequest = 105, Aspect = Aspect.AspectFit });
-        info.Children.Add(TextLabel(district.Type, color: accent));
-        var title = TextLabel(district.Name, bold: true);
-        title.FontSize = 17;
-        info.Children.Add(title);
-        info.Children.Add(TextLabel($"Цена постройки {district.Cost}", muted: true));
+            card.Children.Add(TextLabel(district.Name, bold: true));
+            card.Children.Add(TextLabel(details, muted: true));
+        }
+        else
+        {
+            card.Children.Add(CardImage(district.Image, district.Name, details, heightPerWidth: 1.60));
+        }
 
         if (select != null)
         {
             var button = ActionButton("Оставить", select);
-            button.Margin = new Thickness(0, 4, 0, 0);
+            button.Margin = new Thickness(0);
             SemanticProperties.SetDescription(button, $"Оставить квартал {district.Name}");
-            info.Children.Add(button);
+            card.Children.Add(button);
         }
 
-        var card = CardFrame(info, accent);
-        card.MinimumWidthRequest = 132;
-        card.Margin = new Thickness(0, 0, 8, 8);
         return card;
     }
 
-    private static Border CardFrame(View content, Color accent) => new()
+    private ImageButton CardImage(string source, string title, string details, double heightPerWidth, bool showDetails = false)
     {
-        Content = content,
-        Padding = new Thickness(12, 10),
-        BackgroundColor = Color.FromArgb("#263344"),
-        Stroke = new SolidColorBrush(accent),
-        StrokeThickness = 1,
-        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 }
+        var image = new ImageButton
+        {
+            Source = source,
+            Aspect = Aspect.AspectFit,
+            HeightRequest = Math.Ceiling(CardWidth * heightPerWidth),
+            Padding = new Thickness(0),
+            BorderWidth = 0,
+            BackgroundColor = Colors.Transparent
+        };
+        SemanticProperties.SetDescription(image, $"{title}. {details}");
+        SemanticProperties.SetHint(image, "Открыть крупное изображение");
+        image.SizeChanged += (_, _) =>
+        {
+            if (image.Width > 0)
+                image.HeightRequest = Math.Ceiling(image.Width * heightPerWidth);
+        };
+        image.Clicked += async (_, _) => await ShowCardPreviewAsync(source, title, showDetails ? details : null);
+        return image;
+    }
+
+    private async Task ShowCardPreviewAsync(string source, string title, string? details)
+    {
+        if (cardPreviewOpen)
+            return;
+
+        var preview = new ContentPage { BackgroundColor = Color.FromArgb("#111720") };
+        var close = new Button { Text = "Закрыть", Style = (Style)Resources["SecondaryAction"] };
+        close.Clicked += async (_, _) =>
+        {
+            if (Navigation.ModalStack.LastOrDefault() == preview)
+            {
+                close.IsEnabled = false;
+                await Navigation.PopModalAsync();
+            }
+        };
+
+        var label = TextLabel(title, bold: true);
+        label.FontSize = 20;
+        label.VerticalOptions = LayoutOptions.Center;
+        var header = new Grid { ColumnSpacing = 12 };
+        header.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        header.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+        header.Add(label);
+        header.Add(close, 1);
+
+        var art = new Image { Source = source, Aspect = Aspect.AspectFit };
+        SemanticProperties.SetDescription(art, title);
+        var layout = new Grid { Padding = new Thickness(16), RowSpacing = 8 };
+        layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        layout.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+        layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        layout.Add(header);
+        layout.Add(art, 0, 1);
+        if (details != null)
+        {
+            var description = TextLabel(details);
+            description.FontSize = 18;
+            layout.Add(description, 0, 2);
+        }
+
+        preview.Content = layout;
+        preview.Disappearing += (_, _) => cardPreviewOpen = false;
+        cardPreviewOpen = true;
+        try
+        {
+            await Navigation.PushModalAsync(preview);
+        }
+        catch (InvalidOperationException)
+        {
+            cardPreviewOpen = false;
+        }
+    }
+
+    private static VerticalStackLayout NewCardTile() => new()
+    {
+        WidthRequest = CardWidth,
+        Spacing = 6,
+        Margin = new Thickness(0, 0, CardSpacing, CardSpacing)
     };
+
+    private FlexLayout NewCardGallery()
+    {
+        var gallery = NewActionRow();
+        gallery.AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Start;
+        gallery.SizeChanged += CardGallerySizeChanged;
+        return gallery;
+    }
+
+    private void CardGallerySizeChanged(object? sender, EventArgs e)
+    {
+        if (sender is FlexLayout gallery)
+            FitCardGallery(gallery);
+    }
+
+    private static void FitCardGallery(FlexLayout gallery)
+    {
+        double spacing = 2 * CardSpacing;
+        if (gallery.Width <= spacing)
+            return;
+
+        int columns = Math.Max(1, (int)(gallery.Width / (MinimumSideBySideCardWidth + spacing)));
+        double width = Math.Min(CardWidth, Math.Floor(gallery.Width / columns - spacing));
+        foreach (var tile in gallery.Children.OfType<VerticalStackLayout>())
+            tile.WidthRequest = width;
+    }
 
     private static FlexLayout NewActionRow() => new() { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
 

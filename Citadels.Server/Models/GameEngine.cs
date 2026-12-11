@@ -120,7 +120,7 @@ public class GameEngine
 
     public void DrawCards(Guid playerId)
     {
-        RequireResourceChoice(playerId);
+        var player = RequireResourceChoice(playerId);
         if (State.Deck.Count == 0)
             throw new InvalidOperationException("Колода пуста. Возьмите монеты");
 
