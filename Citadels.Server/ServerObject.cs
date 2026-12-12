@@ -172,7 +172,6 @@ public class ServerObject(int port = GameConnection.DefaultPort, bool publishLoc
     private static Message Error(string description) => Message.Create(MessageType.Error,
         new ErrorDto { Description = description });
 
-    // Все рассылки выполняются под clientsLock, чтобы события приходили в порядке применения действий.
     private Task BroadcastPlayerListAsync() => BroadcastAsync(Message.Create(MessageType.PlayerList, new PlayerListDto
     {
         Players = clients.Select(c => new PlayerDto { Id = c.Player.Id, Nickname = c.Player.Nickname }).ToList()

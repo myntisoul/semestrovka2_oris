@@ -2,27 +2,14 @@
 
 namespace Citadels.Services;
 
-/// <summary>
-/// Предоставляет методы подключения к TCP-серверу,
-/// отправки и получения текстовых сообщений.
-/// </summary>
 public sealed class TcpChatClient : IDisposable
 {
     private TcpClient? _client;
     private StreamReader? _reader;
     private StreamWriter? _writer;
 
-    /// <summary>
-    /// Возникает при получении сообщения от сервера.
-    /// </summary>
     public event Action<string>? MessageReceived;
 
-    /// <summary>
-    /// Подключается к серверу и передаёт имя пользователя.
-    /// </summary>
-    /// <param name="host">Адрес сервера.</param>
-    /// <param name="port">TCP-порт сервера.</param>
-    /// <param name="userName">Имя пользователя.</param>
     public async Task ConnectAsync(
         string host,
         int port,
@@ -48,14 +35,12 @@ public sealed class TcpChatClient : IDisposable
                 AutoFlush = true
             };
 
-            // Первое сообщение — имя пользователя.
             await writer.WriteLineAsync(userName);
 
             _client = client;
             _reader = reader;
             _writer = writer;
 
-            // Ожидаем сообщения независимо от UI.
             _ = ReceiveMessagesAsync();
         }
         catch
@@ -65,9 +50,6 @@ public sealed class TcpChatClient : IDisposable
         }
     }
 
-    /// <summary>
-    /// Отправляет текстовое сообщение серверу.
-    /// </summary>
     public async Task SendMessageAsync(string message)
     {
         if (_writer is null)
@@ -79,9 +61,6 @@ public sealed class TcpChatClient : IDisposable
         await _writer.WriteLineAsync(message);
     }
 
-    /// <summary>
-    /// Непрерывно получает сообщения от сервера.
-    /// </summary>
     private async Task ReceiveMessagesAsync()
     {
         try
@@ -106,14 +85,10 @@ public sealed class TcpChatClient : IDisposable
         }
         catch (ObjectDisposedException)
         {
-            // Соединение закрыто пользователем.
         }
         finally { Dispose(); }
     }
 
-    /// <summary>
-    /// Закрывает TCP-соединение.
-    /// </summary>
     public void Dispose()
     {
         _writer?.Dispose();

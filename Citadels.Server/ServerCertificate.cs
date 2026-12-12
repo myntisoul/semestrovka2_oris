@@ -20,8 +20,6 @@ internal static class ServerCertificate
         using var generated = request.CreateSelfSigned(
             DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddDays(1));
 
-        // Schannel needs a private key in a Windows key container during the handshake.
-        // Import without PersistKeySet so disposing the certificate also removes the key.
         string password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
         byte[] pfx = generated.Export(X509ContentType.Pkcs12, password);
         try
@@ -59,7 +57,6 @@ internal static class ServerCertificate
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // На возможность подключения влияет основной файл отпечатка.
             }
         }
     }

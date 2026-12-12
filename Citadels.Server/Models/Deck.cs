@@ -7,8 +7,6 @@ public class Deck
 
     public Deck()
     {
-        // Названия и цены сверены с приложенными изображениями. Тиражи карт
-        // не указаны в PDF; используем 54 обычные и 14 бонусных карт.
         var templates = new (string Name, int Cost, DistrictType Type, string Image, int Copies)[]
         {
             ("Поместье",3,DistrictType.Noble,"manor",5), ("Замок",4,DistrictType.Noble,"castle",4), ("Дворец",5,DistrictType.Noble,"palace",3),
